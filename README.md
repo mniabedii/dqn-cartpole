@@ -24,10 +24,10 @@ uv run python evaluate_seeds.py
 
 - `random_agent.py`: watch an untrained random agent.
 - `evaluate_random.py`: measure the random-agent baseline over 100 episodes.
-- `training.py`: train DQN and evaluate the trained policy. Edit the settings at the top of the file; set `RENDER = True` to watch the final evaluation.
-- `evaluate_seeds.py`: repeat training with independent seeds and print evaluation results.
+- `training.py`: train DQN and evaluate both the final policy and the best validation checkpoint. Edit the settings at the top of the file; set `RENDER = True` to watch the best checkpoint's evaluation.
+- `evaluate_seeds.py`: repeat training with independent seeds and compare the final and best-validation policies across the same test episodes.
 
-Models remain in memory and evaluation results are printed to the console.
+Models remain in memory and evaluation results are printed to the console. The best checkpoint is an independent copy of the network selected by its mean validation reward. Training runs for the full step budget.
 
 ## Implementation
 
@@ -38,7 +38,8 @@ Models remain in memory and evaluation results are printed to the console.
 | `agent.py` | Epsilon-greedy action selection |
 | `replay_buffer.py` | Store and randomly sample experiences |
 | `learning.py` | Bellman targets, Smooth L1 loss, and gradient updates |
-| `training.py` | Environment interaction, training, target-network updates, and periodic validation |
+| `training.py` | Environment interaction, training, target-network updates, periodic validation, and best-checkpoint selection |
 | `evaluate_dqn.py` | Greedy policy evaluation |
+| `evaluate_seeds.py` | Compare final and best-validation policies over independent training seeds |
 
 The agent uses experience replay, a separate target network, linear epsilon decay, and the Adam optimizer. Training is limited by the number of environment interactions rather than episodes. A genuine termination ends bootstrapping; a time-limit truncation alone does not.

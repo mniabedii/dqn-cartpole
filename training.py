@@ -1,4 +1,5 @@
 import random
+from copy import deepcopy
 from statistics import mean
 
 import gymnasium as gym
@@ -38,6 +39,9 @@ def get_epsilon(step):
 
 
 def train(max_steps, seed):
+    if max_steps <= 0:
+        raise ValueError("max_steps must be positive")
+
     random.seed(seed)
     torch.manual_seed(seed)
     torch.set_num_threads(1)
@@ -56,6 +60,9 @@ def train(max_steps, seed):
     steps = 0
     episode = 0
     episode_rewards = []
+    best_model = None
+    best_validation_score = float("-inf")
+    best_step = 0
 
     while steps < max_steps:
         state, info = env.reset(seed=seed if episode == 0 else None)
@@ -82,12 +89,19 @@ def train(max_steps, seed):
             state = next_state
             done = terminated or truncated
 
-            if steps % VALIDATION_INTERVAL == 0:
+            if steps % VALIDATION_INTERVAL == 0 or steps == max_steps:
                 rewards = evaluate_policy(
                     policy_net, VALIDATION_EPISODES, VALIDATION_SEED
                 )
+                validation_score = mean(rewards)
+
+                if validation_score > best_validation_score:
+                    best_validation_score = validation_score
+                    best_model = deepcopy(policy_net)
+                    best_step = steps
+
                 print(
-                    f"Validation | steps={steps:6d} | mean reward={mean(rewards):6.2f}",
+                    f"Validation | steps={steps:6d} | mean reward={validation_score:6.2f}",
                     flush=True,
                 )
 
@@ -103,12 +117,18 @@ def train(max_steps, seed):
 
     env.close()
     print(f"Training finished after {steps} steps and {episode} completed episodes.")
-    return policy_net
+    print(f"Best validation: {best_validation_score:.2f} at step {best_step}")
+    return policy_net, best_model
 
 
 if __name__ == "__main__":
-    model = train(MAX_STEPS, SEED)
+    final_model, best_model = train(MAX_STEPS, SEED)
     rewards = evaluate_policy(
-        model, TEST_EPISODES, TEST_SEED, render=RENDER, verbose=True
+        final_model, TEST_EPISODES, TEST_SEED, verbose=True
     )
     print(f"Final evaluation mean reward: {mean(rewards):.2f}")
+
+    rewards = evaluate_policy(
+        best_model, TEST_EPISODES, TEST_SEED, render=RENDER, verbose=True
+    )
+    print(f"Best checkpoint evaluation mean reward: {mean(rewards):.2f}")
